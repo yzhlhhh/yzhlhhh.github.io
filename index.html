@@ -1306,7 +1306,7 @@
     <div id="defDiffRow" class="diffRow"></div>
     <div id="defDiffDesc"></div>
   </div>
-  <div class="modeNote" id="verNote">版本 2026.12.26-7</div>
+  <div class="modeNote" id="verNote">版本 2026.12.26-8</div>
   <div class="menuRow">
     <button id="skinBtn" class="ghostBtn" type="button">🎨 皮肤库</button>
     <button id="rankBtn" class="ghostBtn" type="button">🏆 段位</button>
@@ -1476,7 +1476,10 @@
     <div class="setSec">陀螺仪</div>
     <div class="setRow"><span class="setLab">倾斜瞄准</span><button id="gyroToggle" class="gyroSwitch" type="button" aria-pressed="false" aria-label="陀螺仪开关"><i></i></button><span class="setVal" id="gyroStateLab">关</span></div>
     <div class="setRow"><span class="setLab">陀螺仪灵敏度</span><input id="gyroSens" type="range" min="0.2" max="3" step="0.05" value="1" /><span class="setVal" id="gyroSensVal">×1.00</span></div>
+    <div class="setRow"><span class="setLab">左右反转</span><button id="gyroInvXToggle" class="gyroSwitch" type="button" aria-pressed="false" aria-label="陀螺仪左右反转开关"><i></i></button><span class="setVal" id="gyroInvXStateLab">关</span></div>
+    <div class="setRow"><span class="setLab">上下反转</span><button id="gyroInvYToggle" class="gyroSwitch" type="button" aria-pressed="false" aria-label="陀螺仪上下反转开关"><i></i></button><span class="setVal" id="gyroInvYStateLab">关</span></div>
     <div class="setHint" id="gyroStatus">倾斜手机微调视角，和滑动视角一起用不冲突。iPhone 打开时要点一下授权「动作与方向」。</div>
+    <div class="setHint">方向校准：正常应该是手机往左转视角往左、往右转视角往右，抬头视角上移、低头下移。哪个方向反了，就打开上面对应的反转开关（不同浏览器、横竖屏方向不一样时用它兜底），立刻生效不用重开。</div>
 
     <div class="setSec">帧率上限</div>
     <div class="diffRow" id="fpsRow" style="justify-content:flex-start;margin-top:2px">
@@ -6261,7 +6264,8 @@ var DEFAULT_KEYS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD",
 function defaultSettings() {
   return {
     sens: 1, sensFire: 1, sensAds: 1,
-    gyroOn: false, gyroSens: 1, hitFx: false, fpsCap: 120,   // 打击感增强默认关=节制轻量反馈
+    gyroOn: false, gyroSens: 1, gyroInvX: false, gyroInvY: false,   // 方向反转兜底开关
+    hitFx: false, fpsCap: 120,   // 打击感增强默认关=节制轻量反馈
     music: "synthwave", musicVol: 0.55,
     keys: { forward: DEFAULT_KEYS.forward, back: DEFAULT_KEYS.back, left: DEFAULT_KEYS.left,
       right: DEFAULT_KEYS.right, jump: DEFAULT_KEYS.jump, reload: DEFAULT_KEYS.reload, dash: DEFAULT_KEYS.dash },
@@ -6280,6 +6284,8 @@ var settings = defaultSettings();
     });
     if (typeof s.gyroSens === "number" && isFinite(s.gyroSens)) settings.gyroSens = clamp(s.gyroSens, 0.2, 3);
     settings.gyroOn = !!s.gyroOn;
+    settings.gyroInvX = !!s.gyroInvX;
+    settings.gyroInvY = !!s.gyroInvY;
     if ([30, 60, 90, 120].indexOf(s.fpsCap) >= 0) settings.fpsCap = s.fpsCap;
     settings.hitFx = !!s.hitFx;
     if (typeof s.music === "string") settings.music = s.music;
@@ -12275,6 +12281,13 @@ function updateGyroStatus() {
   tgl.classList.toggle("on", settings.gyroOn);
   tgl.setAttribute("aria-pressed", settings.gyroOn ? "true" : "false");
   $("gyroStateLab").textContent = settings.gyroOn ? "开" : "关";
+  [["gyroInvXToggle", "gyroInvXStateLab", settings.gyroInvX],
+   ["gyroInvYToggle", "gyroInvYStateLab", settings.gyroInvY]].forEach(function (p) {
+    var b = $(p[0]); if (!b) return;
+    b.classList.toggle("on", !!p[2]);
+    b.setAttribute("aria-pressed", p[2] ? "true" : "false");
+    $(p[1]).textContent = p[2] ? "开" : "关";
+  });
   el.classList.remove("warn");
   if (motionState === "unsupported") {
     el.textContent = "这台设备/浏览器不支持陀螺仪（没有方向传感器接口），倾斜瞄准用不了，滑动视角照常。";
@@ -12310,6 +12323,17 @@ $("gyroToggle").addEventListener("click", function () {
       settings.gyroOn = false; saveSettings(); updateGyroStatus();
     }
   }, true);
+});
+/* direction-calibration fallback: flip one axis if this browser/device
+   reports it reversed; applies on the next sensor frame, no restart */
+[["gyroInvXToggle", "gyroInvX"], ["gyroInvYToggle", "gyroInvY"]].forEach(function (p) {
+  $(p[0]).addEventListener("click", function () {
+    initAudio();
+    settings[p[1]] = !settings[p[1]];
+    saveSettings();
+    if (typeof gyroReset === "function") gyroReset();
+    updateGyroStatus();
+  });
 });
 
 function syncFpsUI() {
@@ -12532,12 +12556,21 @@ function applyGyro(e) {
     gyroReset();
     return;
   }
+  /* Screen-rotation angle, sign audited against physical poses:
+     phone top pointing LEFT (gamma<0, landRot +1, stage rotate(90deg))
+     needs orient +90; top pointing RIGHT needs -90. With the opposite
+     sign both axes invert (left turn pans right, head-up pans down) —
+     that was the "浏览器里陀螺仪是反着的" bug: the forced-landscape
+     branch had the sign flipped vs native landscape, so the same pose
+     aimed opposite ways depending on how the page got rotated.
+     Native: prefer screen.orientation.angle (the standard convention
+     this quaternion recipe expects, +90 = top-left); the deprecated
+     window.orientation is only a fallback. */
   var orientDeg = 0;
-  if (forceLand && !nativeLand()) orientDeg = landRot > 0 ? -90 : 90;
-  else if (typeof window.orientation === "number") orientDeg = window.orientation;
+  if (forceLand && !nativeLand()) orientDeg = landRot > 0 ? 90 : -90;
   else if (screen.orientation && typeof screen.orientation.angle === "number") {
     orientDeg = screen.orientation.angle > 180 ? screen.orientation.angle - 360 : screen.orientation.angle;
-  }
+  } else if (typeof window.orientation === "number") orientDeg = window.orientation;
   if (orientDeg !== gyroPrevOrient) { gyroPrevOrient = orientDeg; gyroReset(); }
   var deg = Math.PI / 180;
   gyroEuler.set(e.beta * deg, (e.alpha || 0) * deg, -e.gamma * deg, "YXZ");
@@ -12563,8 +12596,13 @@ function applyGyro(e) {
   }
   dYaw -= gyroBiasYaw * 0.8;
   dPitch -= gyroBiasPitch * 0.8;
-  /* fine aim curve: small tilts a touch gentler, big turns full speed */
+  /* fine aim curve: small tilts a touch gentler, big turns full speed.
+     Sign convention (verified): dYaw>0 = phone turned left = look left
+     (player.yaw +=), dPitch>0 = head up = look up. The invert switches
+     are a per-device fallback if a browser reports axes flipped. */
   var gain = settings.gyroSens * (0.8 + 0.2 * Math.min(1, angle / 0.018));
+  if (settings.gyroInvX) dYaw = -dYaw;
+  if (settings.gyroInvY) dPitch = -dPitch;
   gyroAccYaw = clamp(gyroAccYaw + dYaw * gain, -0.4, 0.4);
   gyroAccPitch = clamp(gyroAccPitch + dPitch * gain, -0.4, 0.4);
 }
