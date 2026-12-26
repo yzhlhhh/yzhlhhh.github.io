@@ -429,7 +429,7 @@
   body.land.force-land #mergeBtn { max-width: 78vh; }
   body.land.force-land #blindWarn { bottom: 104px; }
   body.land.force-land #ammoWrap { bottom: 164px; }
-  body.land.force-land #invWrap { bottom: 122px; }
+  body.land.force-land #invWrap { bottom: 16px; }
   body.land.force-land #joyBase { bottom: 16px; }
   body.land.force-land #fireBtn { bottom: 16px; }
   body.land.force-land #jumpBtn { bottom: 14px; }
@@ -473,7 +473,8 @@
   body.land #ammoNum { font-size: 30px;}
   body.land #ammoLab { font-size: 11px;}
   body.land #buffTag { font-size: 11px;}
-  body.land #invWrap { left: 10px; bottom: calc(122px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));}
+  body.land #hud { z-index: 9; } /* above #touch(z8): merge/pause never under joystick/fire; hud itself is pointer-events:none */
+  body.land #invWrap { left: 132px; bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));}
   body.land #invChips { max-width: 320px;}
   body.land #mergeBtn { min-height: 38px; padding: 7px 14px; font-size: 14px;}
   body.land #joyBase { left: 16px; width: 104px; height: 104px;
@@ -546,8 +547,8 @@
   body.land.short #ammoNum { font-size: 26px; }
   body.land.short #ammoLab { font-size: 10px; }
   body.land.short #buffTag { font-size: 10px; min-height: 13px; }
-  body.land.short #invWrap { left: 8px;
-    bottom: calc(112px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  body.land.short #invWrap { left: 116px;
+    bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
   body.land.short #invLab { font-size: 10px; }
   body.land.short #invChips { max-width: 240px; margin-top: 3px; }
   body.land.short .invChip { min-width: 34px; padding: 3px 6px; font-size: 11px; }
@@ -578,13 +579,18 @@
   /* forced in-page rotation: safe-area points at the physical edges */
   body.land.short.force-land #blindWarn { bottom: 96px; }
   body.land.short.force-land #ammoWrap { bottom: 142px; }
-  body.land.short.force-land #invWrap { bottom: 112px; }
+  body.land.short.force-land #invWrap { bottom: 10px; }
   body.land.short.force-land #joyBase { bottom: 10px; }
   body.land.short.force-land #fireBtn { bottom: 10px; }
   body.land.short.force-land #jumpBtn { bottom: 10px; }
   body.land.short.force-land #reloadBtn { bottom: 62px; }
   body.land.short.force-land #adsBtn { bottom: 62px; }
   body.land.short.force-land #dashBtn { bottom: 90px; }
+
+  @media (orientation: landscape) {
+    #hud { z-index: 9; }
+    #invWrap { left: 158px; bottom: calc(30px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+  }
 
   /* ---------- PVP 1v1 ---------- */
   #pvpBtn { background: linear-gradient(135deg, #0891b2, #2563eb); box-shadow: 0 12px 34px rgba(37,99,235,.5), inset 0 1px 0 rgba(255,255,255,.4); margin-top: 16px; }
@@ -1306,7 +1312,7 @@
     <div id="defDiffRow" class="diffRow"></div>
     <div id="defDiffDesc"></div>
   </div>
-  <div class="modeNote" id="verNote">版本 2026.12.26-8</div>
+  <div class="modeNote" id="verNote">版本 2026.12.26-9</div>
   <div class="menuRow">
     <button id="skinBtn" class="ghostBtn" type="button">🎨 皮肤库</button>
     <button id="rankBtn" class="ghostBtn" type="button">🏆 段位</button>
